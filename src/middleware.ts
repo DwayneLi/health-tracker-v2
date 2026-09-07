@@ -63,6 +63,18 @@ function unauthorized(): NextResponse {
 }
 
 export function middleware(req: NextRequest) {
+  // 诊断日志：仅记录导入接口的访问与认证结果
+  if (req.nextUrl.pathname.startsWith("/api/import")) {
+    const auth = req.headers.get("authorization") || "";
+    const hasAuth = auth.length > 0;
+    console.log(
+      `[mw] ${req.method} ${req.nextUrl.pathname} host=${req.headers.get(
+        "host"
+      )} auth=${hasAuth ? "yes" : "NO"} ct=${req.headers.get("content-type")} len=${req.headers.get(
+        "content-length"
+      )}`
+    );
+  }
   const accounts = parseAccounts(process.env.APP_AUTH);
 
   // 未配置账号 → 跳过认证（视为 admin）

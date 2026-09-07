@@ -198,9 +198,30 @@ export async function POST(req: NextRequest) {
 
 async function handleImport(req: NextRequest) {
   try {
-    const body = (await req.json()) as MergeBody & {
+    // 诊断日志：记录实际收到的请求体内容（帮助排查快捷指令推送问题）
+    const rawText = await req.text();
+    console.log(
+      `[import] user=${excel.getUser(req)} len=${rawText.length} ct=${req.headers.get(
+        "content-type"
+      )} head=${JSON.stringify(rawText.slice(0, 300))}`
+    );
+
+    let body: MergeBody & {
       sheets?: Record<string, Record<string, unknown>[]>;
     };
+    try {
+      body = JSON.parse(rawText);
+    } catch (parseErr) {
+      console.error("Import API error: JSON.parse failed", parseErr);
+      return NextResponse.json(
+        {
+          status: "error",
+          message: "请求体不是有效 JSON",
+          received: rawText.slice(0, 300),
+        },
+        { status: 400 }
+      );
+    }
 
     // ── replace 模式：存量数据全量导入 ──
     if (body.mode === "replace") {
