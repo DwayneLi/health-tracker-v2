@@ -84,7 +84,7 @@ async function handleSync(req: NextRequest) {
 
         switch (record.type) {
           case "weight":
-            excel.syncRecord(
+            await excel.syncRecord(
               excel.SHEETS.WEIGHT,
               record.date,
               "体重(kg)",
@@ -93,7 +93,7 @@ async function handleSync(req: NextRequest) {
             );
             break;
           case "body_fat":
-            excel.syncRecord(
+            await excel.syncRecord(
               excel.SHEETS.BODY_FAT,
               record.date,
               "体脂率(%)",
@@ -102,7 +102,7 @@ async function handleSync(req: NextRequest) {
             );
             break;
           case "sleep":
-            excel.syncRecord(
+            await excel.syncRecord(
               excel.SHEETS.SLEEP,
               record.date,
               "睡眠时长(小时)",
@@ -111,7 +111,7 @@ async function handleSync(req: NextRequest) {
             );
             break;
           case "active_energy":
-            excel.syncRecord(
+            await excel.syncRecord(
               excel.SHEETS.ACTIVE_ENERGY,
               record.date,
               "活动卡路里(kcal)",

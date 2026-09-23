@@ -27,7 +27,7 @@ async function handleTrend(req: NextRequest) {
       );
     }
 
-    const data = excel.getTrendData(days);
+    const data = await excel.getTrendData(days);
     const flags = evaluateFlags(data);
 
     return NextResponse.json({

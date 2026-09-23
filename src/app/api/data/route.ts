@@ -42,7 +42,7 @@ async function handlePost(req: NextRequest) {
         }
         const now = getNowStr();
         const entryDate = date || getTodayStr();
-        excel.addDietRecord({
+        await excel.addDietRecord({
           日期: entryDate,
           记录时间: now,
           餐次: mealType,
@@ -70,7 +70,7 @@ async function handlePost(req: NextRequest) {
             { status: 400 }
           );
         }
-        excel.addStrengthTraining({
+        await excel.addStrengthTraining({
           日期: date || getTodayStr(),
           训练类型: "力量训练",
           "卡路里(kcal)": Number(calories),
@@ -94,7 +94,7 @@ async function handlePost(req: NextRequest) {
             { status: 400 }
           );
         }
-        excel.addCardioTraining({
+        await excel.addCardioTraining({
           日期: date || getTodayStr(),
           训练类型: "有氧训练",
           "卡路里(kcal)": Number(calories),
@@ -119,7 +119,7 @@ async function handlePost(req: NextRequest) {
             { status: 400 }
           );
         }
-        excel.upsertSleep(sdate, h, 0, "手动录入", note || "");
+        await excel.upsertSleep(sdate, h, 0, "手动录入", note || "");
         return NextResponse.json({ success: true, date: sdate, hours: h });
       }
 
@@ -138,7 +138,7 @@ async function handlePost(req: NextRequest) {
             { status: 400 }
           );
         }
-        excel.syncRecord(excel.SHEETS.ACTIVE_ENERGY, aedate, "活动卡路里(kcal)", kcal, "手动维护");
+        await excel.syncRecord(excel.SHEETS.ACTIVE_ENERGY, aedate, "活动卡路里(kcal)", kcal, "手动维护");
         return NextResponse.json({ success: true, date: aedate, calories: kcal });
       }
 
@@ -146,7 +146,7 @@ async function handlePost(req: NextRequest) {
         const { targetWeight, weeklyPct, dailyCalories, tdee, proteinPerKg, autoCalc } = body;
         const today = getTodayStr();
 
-        const weights = excel.readSheet(excel.SHEETS.WEIGHT);
+        const weights = await excel.readSheet(excel.SHEETS.WEIGHT);
         const latestWeight =
           weights.length > 0
             ? parseFloat(String(weights[weights.length - 1]["体重(kg)"])) || 0
@@ -158,7 +158,7 @@ async function handlePost(req: NextRequest) {
 
         const currentWeekTarget = latestWeight * Number(weeklyPct) / 100;
 
-        excel.saveGoal({
+        await excel.saveGoal({
           设定日期: today,
           "目标体重(kg)": Number(targetWeight),
           目标日期: targetDateStr,
@@ -171,7 +171,7 @@ async function handlePost(req: NextRequest) {
           "自动计算热量": autoCalc != null ? String(autoCalc) : undefined,
         });
 
-        excel.recalculateWeeklyTarget();
+        await excel.recalculateWeeklyTarget();
 
         return NextResponse.json({ success: true });
       }
@@ -209,9 +209,9 @@ async function handleGet(req: NextRequest) {
     switch (type) {
       // --- 体重 + 体脂率 ---
       case "weight": {
-        const weights = excel.readSheet(excel.SHEETS.WEIGHT);
-        const fats = excel.readSheet(excel.SHEETS.BODY_FAT);
-        const goal = excel.getGoal();
+        const weights = await excel.readSheet(excel.SHEETS.WEIGHT);
+        const fats = await excel.readSheet(excel.SHEETS.BODY_FAT);
+        const goal = await excel.getGoal();
 
         return NextResponse.json({
           weights: weights.slice(-days).map((r) => ({
@@ -245,8 +245,8 @@ async function handleGet(req: NextRequest) {
 
       // --- 饮食 ---
       case "diet": {
-        const dietRecords = excel.readSheet(excel.SHEETS.DIET);
-        const summaries = excel.readSheet(excel.SHEETS.DIET_SUMMARY);
+        const dietRecords = await excel.readSheet(excel.SHEETS.DIET);
+        const summaries = await excel.readSheet(excel.SHEETS.DIET_SUMMARY);
         return NextResponse.json({
           records: dietRecords.slice(-days * 5),
           summaries: summaries.slice(-days),
@@ -255,7 +255,7 @@ async function handleGet(req: NextRequest) {
 
       // --- 睡眠 ---
       case "sleep": {
-        const sleeps = excel.readSheet(excel.SHEETS.SLEEP);
+        const sleeps = await excel.readSheet(excel.SHEETS.SLEEP);
         return NextResponse.json({
           sleeps: sleeps.slice(-days)
             .sort((a, b) => String(a["日期"]).localeCompare(String(b["日期"])))
@@ -272,7 +272,7 @@ async function handleGet(req: NextRequest) {
 
       // --- 活动卡路里 ---
       case "active_energy": {
-        const data = excel.readSheet(excel.SHEETS.ACTIVE_ENERGY);
+        const data = await excel.readSheet(excel.SHEETS.ACTIVE_ENERGY);
         return NextResponse.json({
           records: data.slice(-days)
             .sort((a, b) => String(a["日期"]).localeCompare(String(b["日期"])))
@@ -287,7 +287,7 @@ async function handleGet(req: NextRequest) {
 
       // --- 力量训练 ---
       case "strength_training": {
-        const data = excel.readSheet(excel.SHEETS.STRENGTH_TRAINING);
+        const data = await excel.readSheet(excel.SHEETS.STRENGTH_TRAINING);
         return NextResponse.json({
           records: data.slice(-days),
         });
@@ -295,7 +295,7 @@ async function handleGet(req: NextRequest) {
 
       // --- 有氧训练 ---
       case "cardio_training": {
-        const data = excel.readSheet(excel.SHEETS.CARDIO_TRAINING);
+        const data = await excel.readSheet(excel.SHEETS.CARDIO_TRAINING);
         return NextResponse.json({
           records: data.slice(-days),
         });
@@ -303,25 +303,25 @@ async function handleGet(req: NextRequest) {
 
       // --- 目标 ---
       case "goal": {
-        const goal = excel.getGoal();
+        const goal = await excel.getGoal();
         return NextResponse.json({ goal });
       }
 
       // --- 同步状态 ---
       case "sync_status": {
-        return NextResponse.json(excel.getSyncStatus());
+        return NextResponse.json(await excel.getSyncStatus());
       }
 
       // --- 仪表盘全量数据 ---
       case "dashboard": {
-        const weights = excel.readSheet(excel.SHEETS.WEIGHT);
-        const fats = excel.readSheet(excel.SHEETS.BODY_FAT);
-        const dietSummary = excel.readSheet(excel.SHEETS.DIET_SUMMARY);
-        const sleeps = excel.readSheet(excel.SHEETS.SLEEP);
-        const activeEnergy = excel.readSheet(excel.SHEETS.ACTIVE_ENERGY);
-        const goal = excel.getGoal();
+        const weights = await excel.readSheet(excel.SHEETS.WEIGHT);
+        const fats = await excel.readSheet(excel.SHEETS.BODY_FAT);
+        const dietSummary = await excel.readSheet(excel.SHEETS.DIET_SUMMARY);
+        const sleeps = await excel.readSheet(excel.SHEETS.SLEEP);
+        const activeEnergy = await excel.readSheet(excel.SHEETS.ACTIVE_ENERGY);
+        const goal = await excel.getGoal();
         const today = getTodayStr();
-        const syncStatus = excel.getSyncStatus();
+        const syncStatus = await excel.getSyncStatus();
 
         const todaySummary = dietSummary.find(
           (r) => String(r["日期"]) === today

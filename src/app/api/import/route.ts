@@ -232,7 +232,7 @@ async function handleImport(req: NextRequest) {
           { status: 400 }
         );
       }
-      const replaced = excel.replaceAllData(sheets);
+      const replaced = await excel.replaceAllData(sheets);
       return NextResponse.json({
         status: "ok",
         mode: "replace",
@@ -255,19 +255,19 @@ async function handleImport(req: NextRequest) {
       };
 
       for (const [date, minutes] of sleepDaily) {
-        excel.syncRecord(excel.SHEETS.SLEEP, date, "睡眠时长(小时)", Math.round((minutes / 60) * 10) / 10, "Apple Health");
+        await excel.syncRecord(excel.SHEETS.SLEEP, date, "睡眠时长(小时)", Math.round((minutes / 60) * 10) / 10, "Apple Health");
         result.sleep++;
       }
       for (const [date, cal] of activityDaily) {
-        excel.syncRecord(excel.SHEETS.ACTIVE_ENERGY, date, "活动卡路里(kcal)", Math.round(cal), "Apple Health");
+        await excel.syncRecord(excel.SHEETS.ACTIVE_ENERGY, date, "活动卡路里(kcal)", Math.round(cal), "Apple Health");
         result.activity++;
       }
       for (const [date, d] of weightMap) {
-        excel.syncRecord(excel.SHEETS.WEIGHT, date, "体重(kg)", Math.round(d.val * 10) / 10, d.src);
+        await excel.syncRecord(excel.SHEETS.WEIGHT, date, "体重(kg)", Math.round(d.val * 10) / 10, d.src);
         result.weight++;
       }
       for (const [date, d] of bodyFatMap) {
-        excel.syncRecord(excel.SHEETS.BODY_FAT, date, "体脂率(%)", Math.round(d.val * 10) / 10, d.src);
+        await excel.syncRecord(excel.SHEETS.BODY_FAT, date, "体脂率(%)", Math.round(d.val * 10) / 10, d.src);
         result.bodyFat++;
       }
 

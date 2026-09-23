@@ -1,25 +1,18 @@
 /**
- * 外网访问认证中间件（Basic Auth 多账号）
+ * 外网访问认证中间件
  *
- * 本地 localhost / 内网 192.168.x.x / Tailscale 直接放行（视为 admin）。
- * 公网访问需要 Basic Auth，通过后把用户名写入 x-auth-user 请求头，
- * API 层据此路由到对应用户的独立 Excel 文件。
+ * 本地 localhost / 内网 / Tailscale 直接放行（视为 admin）。
+ * 外网访问需要认证，支持四种入口（见 src/lib/auth.ts）：
+ *   URL query _token → 请求头 x-auth-token → Cookie ht_token → Basic Auth
+ *
+ * 未通过的浏览器页面跳转 /login，API 返回 401。
+ * 认证通过后把用户名写入 x-auth-user 请求头，API 层据此路由到对应用户的数据文件。
  *
  * 在 .env.local 中设置 APP_AUTH=用户1:密码1,用户2:密码2 来启用。
- * 留空则跳过认证（所有请求视为 admin）。
  */
 
 import { NextRequest, NextResponse } from "next/server";
-
-function parseAccounts(auth: string | undefined): Record<string, string> {
-  const accounts: Record<string, string> = {};
-  if (!auth) return accounts;
-  for (const entry of auth.split(",")) {
-    const [u, p] = entry.split(":");
-    if (u && u.trim()) accounts[u.trim()] = (p || "").trim();
-  }
-  return accounts;
-}
+import { parseAccounts, decodeCredential, matchAccount, TOKEN_COOKIE } from "@/lib/auth";
 
 function isInternal(host: string): boolean {
   return (
@@ -27,22 +20,7 @@ function isInternal(host: string): boolean {
     host.startsWith("127.") ||
     host.startsWith("192.168.") ||
     host.startsWith("10.") ||
-    host.startsWith("172.16.") ||
-    host.startsWith("172.17.") ||
-    host.startsWith("172.18.") ||
-    host.startsWith("172.19.") ||
-    host.startsWith("172.20.") ||
-    host.startsWith("172.21.") ||
-    host.startsWith("172.22.") ||
-    host.startsWith("172.23.") ||
-    host.startsWith("172.24.") ||
-    host.startsWith("172.25.") ||
-    host.startsWith("172.26.") ||
-    host.startsWith("172.27.") ||
-    host.startsWith("172.28.") ||
-    host.startsWith("172.29.") ||
-    host.startsWith("172.30.") ||
-    host.startsWith("172.31.") ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
     host.startsWith("100.") // Tailscale 虚拟网络
   );
 }
@@ -53,55 +31,79 @@ function withUser(req: NextRequest, user: string): NextResponse {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-function unauthorized(): NextResponse {
+function deny(req: NextRequest, reason: string): NextResponse {
+  const isApi = req.nextUrl.pathname.startsWith("/api/");
+  if (!isApi) {
+    const url = new URL("/login", req.url);
+    const res = NextResponse.redirect(url);
+    res.headers.set("X-Auth-Debug", reason);
+    return res;
+  }
   return new NextResponse("Unauthorized", {
     status: 401,
     headers: {
       "WWW-Authenticate": 'Basic realm="Health Tracker"',
+      "X-Auth-Debug": reason,
     },
   });
 }
 
-export function middleware(req: NextRequest) {
-  // 诊断日志：仅记录导入接口的访问与认证结果
-  if (req.nextUrl.pathname.startsWith("/api/import")) {
-    const auth = req.headers.get("authorization") || "";
-    const hasAuth = auth.length > 0;
-    console.log(
-      `[mw] ${req.method} ${req.nextUrl.pathname} host=${req.headers.get(
-        "host"
-      )} auth=${hasAuth ? "yes" : "NO"} ct=${req.headers.get("content-type")} len=${req.headers.get(
-        "content-length"
-      )}`
-    );
+/** 依次尝试四种凭据入口 */
+function resolveUser(req: NextRequest, accounts: Record<string, string>): string | null {
+  // 1. URL query（Apple Health 快捷指令）
+  const q = req.nextUrl.searchParams.get("_token");
+  if (q) {
+    const u = matchAccount(decodeCredential(q), accounts);
+    if (u) return u;
   }
-  const accounts = parseAccounts(process.env.APP_AUTH);
 
-  // 未配置账号 → 跳过认证（视为 admin）
+  // 2. 自定义请求头
+  const h = req.headers.get("x-auth-token");
+  if (h) {
+    const u = matchAccount(decodeCredential(h), accounts);
+    if (u) return u;
+  }
+
+  // 3. Cookie（网页登录后保持登录状态）
+  const c = req.cookies.get(TOKEN_COOKIE)?.value;
+  if (c) {
+    const u = matchAccount(decodeCredential(c), accounts);
+    if (u) return u;
+  }
+
+  // 4. Basic Auth（本地 / 内网服务器兼容）
+  const authHeader = req.headers.get("authorization");
+  if (authHeader && authHeader.startsWith("Basic ")) {
+    const u = matchAccount(decodeCredential(authHeader.slice(6)), accounts);
+    if (u) return u;
+  }
+
+  return null;
+}
+
+export function middleware(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+
+  // 登录页与登录接口放行
+  if (pathname === "/login" || pathname === "/api/login") {
+    return NextResponse.next();
+  }
+
+  const accounts = parseAccounts(process.env.APP_AUTH);
   if (Object.keys(accounts).length === 0) {
     return withUser(req, "admin");
   }
 
-  // 本地 / 内网直接放行（视为 admin）
   const host = req.headers.get("host") || "";
   if (isInternal(host)) {
     return withUser(req, "admin");
   }
 
-  const authHeader = req.headers.get("authorization");
-  if (!authHeader) return unauthorized();
-
-  try {
-    const [, encoded] = authHeader.split(" ");
-    const decoded = atob(encoded);
-    const [user, pass] = decoded.split(":");
-    if (!user || !pass || accounts[user] !== pass) {
-      return unauthorized();
-    }
-    return withUser(req, user);
-  } catch {
-    return unauthorized();
+  const user = resolveUser(req, accounts);
+  if (!user) {
+    return deny(req, "no-valid-credential");
   }
+  return withUser(req, user);
 }
 
 export const config = {

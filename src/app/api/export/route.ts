@@ -4,9 +4,9 @@ import { getTodayStr } from "@/lib/date";
 
 export async function GET(req: NextRequest) {
   const user = excel.getUser(req);
-  return excel.withUser(user, () => {
+  return excel.withUser(user, async () => {
     try {
-      const buffer = excel.exportWorkbook();
+      const buffer = await excel.exportWorkbook();
       const date = getTodayStr();
 
       // HTTP 响应头只允许 ASCII（ByteString），中文文件名不能直接放入 Content-Disposition。

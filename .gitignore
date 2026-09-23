@@ -2,3 +2,20 @@ node_modules/
 .next/
 /data/
 *.bak
+
+# 环境变量（含 CloudBase 服务端密钥，禁止提交）
+.env
+.env.local
+.env.production
+.env*.local
+
+# 数据文件备份（含个人健康数据，禁止提交）
+*.xlsx
+*.xlsx.bak
+src/lib/excel.ts.excel-backup
+
+# 系统与构建产物
+.DS_Store
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+next-env.d.ts
