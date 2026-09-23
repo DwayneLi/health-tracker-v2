@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import FamilyManager from "@/components/FamilyManager";
 
 export default function SettingsPage() {
   const [goal, setGoal] = useState({
@@ -391,6 +392,9 @@ export default function SettingsPage() {
             导出包含所有健康数据的 Excel 文件，含体重、体脂、饮食、睡眠、活动卡路里、训练等全部 Sheet
           </p>
         </div>
+
+        {/* 家庭成员管理（仅管理员可见） */}
+        <FamilyManager />
       </main>
     </div>
   );

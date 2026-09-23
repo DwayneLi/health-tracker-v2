@@ -25,6 +25,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
+import { requireUser, unauthorized } from "@/lib/auth-server";
 
 // ============================================================
 // 日期解析
@@ -191,19 +192,20 @@ function parseLatest(
 // ============================================================
 
 export async function POST(req: NextRequest) {
-  // 以认证用户（x-auth-user）路由到独立数据文件
-  const user = excel.getUser(req);
-  return excel.withUser(user, () => handleImport(req));
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized();
+  return excel.withUser(auth.user_id, () => handleImport(req));
 }
 
 async function handleImport(req: NextRequest) {
   try {
-    // 诊断日志：记录实际收到的请求体内容（帮助排查快捷指令推送问题）
+    // 只记录体积与类型，不再打印请求体内容
+    // （请求体是个人健康数据，日志会外流到平台，不适合留档）
     const rawText = await req.text();
     console.log(
       `[import] user=${excel.getUser(req)} len=${rawText.length} ct=${req.headers.get(
         "content-type"
-      )} head=${JSON.stringify(rawText.slice(0, 300))}`
+      )}`
     );
 
     let body: MergeBody & {

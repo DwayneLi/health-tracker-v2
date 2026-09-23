@@ -9,10 +9,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
 import { evaluateFlags, DEFAULT_THRESHOLDS } from "@/lib/trend";
+import { requireUser, unauthorized } from "@/lib/auth-server";
 
 export async function GET(req: NextRequest) {
-  const user = excel.getUser(req);
-  return excel.withUser(user, () => handleTrend(req));
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized();
+  return excel.withUser(auth.user_id, () => handleTrend(req));
 }
 
 async function handleTrend(req: NextRequest) {

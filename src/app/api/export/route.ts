@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
 import { getTodayStr } from "@/lib/date";
+import { requireUser, unauthorized } from "@/lib/auth-server";
 
 export async function GET(req: NextRequest) {
-  const user = excel.getUser(req);
-  return excel.withUser(user, async () => {
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized();
+  return excel.withUser(auth.user_id, async () => {
     try {
       const buffer = await excel.exportWorkbook();
       const date = getTodayStr();

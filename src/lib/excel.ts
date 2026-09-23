@@ -16,14 +16,11 @@
 import * as XLSX from "xlsx";
 import { AsyncLocalStorage } from "async_hooks";
 import { formatDateBeijing } from "./date";
+import { rest, assertPgConfigured } from "./pg";
 
 // ============================================================
-// 配置
+// 多用户上下文
 // ============================================================
-
-const ENV_ID = process.env.CLOUDBASE_ENV_ID || "tgserver-d2g8b8pya55f47668";
-const API_KEY = process.env.CLOUDBASE_APIKEY || "";
-const REST_BASE = `https://${ENV_ID}.api.tcloudbasegateway.com/v1/rdb/rest`;
 
 /**
  * 多用户：user_id 列隔离
@@ -42,11 +39,20 @@ export function withUser<T>(user: string, fn: () => T): T {
   return userStore.run(user, fn);
 }
 
-/** 从请求头读取当前登录用户（middleware 写入 x-auth-user） */
-export function getUser(req: {
+/**
+ * 当前登录用户
+ *
+ * 优先取 AsyncLocalStorage 上下文：那是 requireUser() 校验通过后由
+ * withUser() 写入的权威身份（已比对过数据库密码）。
+ * 没有上下文时（如中间件阶段 / 旧调用点）回退到请求头 x-auth-user。
+ *
+ * 统一到这一处，避免「已校验身份」与「请求头身份」两个来源不一致。
+ */
+export function getUser(req?: {
   headers: { get(name: string): string | null };
 }): string {
-  return req.headers.get("x-auth-user") || "admin";
+  if (userStore.getStore()) return currentUser();
+  return req?.headers.get("x-auth-user") || "admin";
 }
 
 function currentUser(): string {
@@ -240,45 +246,6 @@ const HEADERS: Record<string, string[]> = Object.fromEntries(
 );
 
 // ============================================================
-// HTTP 请求封装（PostgREST 兼容）
-// ============================================================
-
-async function rest<T = unknown>(
-  path: string,
-  init: RequestInit & { prefer?: string } = {}
-): Promise<T> {
-  if (!API_KEY) {
-    throw new Error("缺少 CLOUDBASE_APIKEY 环境变量");
-  }
-  const { prefer, headers: extraHeaders, ...others } = init;
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${API_KEY}`,
-    "Content-Type": "application/json",
-    ...(prefer ? { Prefer: prefer } : {}),
-    ...((extraHeaders as Record<string, string>) || {}),
-  };
-
-  const res = await fetch(`${REST_BASE}/${path}`, {
-    ...others,
-    headers,
-    cache: "no-store",
-  });
-
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(
-      `数据库请求失败 [${res.status}] ${path} :: ${text.slice(0, 300)}`
-    );
-  }
-  if (!text) return null as T;
-  try {
-    return JSON.parse(text) as T;
-  } catch {
-    return text as unknown as T;
-  }
-}
-
-// ============================================================
 // 行数据转换（中文列名 ↔ 数据库列名）
 // ============================================================
 
@@ -349,9 +316,7 @@ function fromDbRow(
 // ============================================================
 
 export async function ensureFile(): Promise<void> {
-  if (!API_KEY) {
-    throw new Error("缺少 CLOUDBASE_APIKEY 环境变量");
-  }
+  assertPgConfigured();
 }
 
 // ============================================================

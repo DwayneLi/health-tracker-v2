@@ -16,14 +16,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
 import { getTodayStr, getNowStr, formatDateBeijing } from "@/lib/date";
+import { requireUser, unauthorized } from "@/lib/auth-server";
 
 // ============================================================
 // POST: 写入操作（饮食 / 训练）
 // ============================================================
 
 export async function POST(req: NextRequest) {
-  const user = excel.getUser(req);
-  return excel.withUser(user, () => handlePost(req));
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized();
+  return excel.withUser(auth.user_id, () => handlePost(req));
 }
 
 async function handlePost(req: NextRequest) {
@@ -196,8 +198,9 @@ async function handlePost(req: NextRequest) {
 // ============================================================
 
 export async function GET(req: NextRequest) {
-  const user = excel.getUser(req);
-  return excel.withUser(user, () => handleGet(req));
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized();
+  return excel.withUser(auth.user_id, () => handleGet(req));
 }
 
 async function handleGet(req: NextRequest) {

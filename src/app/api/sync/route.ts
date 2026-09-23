@@ -24,6 +24,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
+import { requireUser, unauthorized } from "@/lib/auth-server";
 
 interface SyncRecord {
   type: "weight" | "body_fat" | "sleep" | "active_energy";
@@ -41,8 +42,9 @@ interface SyncResult {
 }
 
 export async function POST(req: NextRequest) {
-  const user = excel.getUser(req);
-  return excel.withUser(user, () => handleSync(req));
+  const auth = await requireUser(req);
+  if (!auth) return unauthorized("快捷指令凭据无效，请检查地址中的 _token 是否与当前密码一致");
+  return excel.withUser(auth.user_id, () => handleSync(req));
 }
 
 async function handleSync(req: NextRequest) {
