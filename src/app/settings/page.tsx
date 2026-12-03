@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
-import FamilyManager from "@/components/FamilyManager";
 
 export default function SettingsPage() {
   const [goal, setGoal] = useState({
@@ -104,134 +103,40 @@ export default function SettingsPage() {
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-6">
         <h1 className="text-lg font-bold">⚙️ 设置</h1>
 
-        {/* Apple Health 同步指南 */}
+        {/* 第一阶段：仅体重，避免其他健康查询阻断同步 */}
         <div className="bg-white rounded-xl shadow-sm p-6">
-          <h2 className="font-medium mb-4">📲 Apple Health 同步指南</h2>
-
-          {/* 快捷指令链接 */}
-          <div className="bg-blue-50 rounded-lg p-4 mb-4 text-center">
-            <a
-              href="https://www.icloud.com/shortcuts/523ecc4b1aa84423951348c0bf2d05de"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-block bg-blue-600 text-white font-medium px-5 py-2.5 rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              🔗 一键导入「Health Tracker 同步」快捷指令
-            </a>
-            <p className="text-xs text-blue-400 mt-2">
-              在 iPhone 上打开此链接，点击「添加快捷指令」即可完成导入
-            </p>
-          </div>
-
-          {/* 配置步骤 */}
-          <div className="space-y-3 mb-6">
-            <h3 className="text-sm font-medium text-gray-700">
-              📋 配置步骤（约 2 分钟）
-            </h3>
-            <div className="space-y-2 text-sm text-gray-600">
-              <div className="flex gap-3">
-                <span className="text-blue-500 font-bold shrink-0">1.</span>
-                <span>
-                  点击上方按钮打开 iCloud 快捷指令链接
-                </span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-blue-500 font-bold shrink-0">2.</span>
-                <span>
-                  在 iPhone 上打开链接 → 点击「添加快捷指令」
-                </span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-blue-500 font-bold shrink-0">3.</span>
-                <span>
-                  首次运行时会弹出<b>四项</b>健康数据授权（体重/体脂率/活动能量/睡眠），全部点击「允许」
-                </span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-blue-500 font-bold shrink-0">4.</span>
-                <span>手动运行一次确认数据能正常推送</span>
-              </div>
-              <div className="flex gap-3">
-                <span className="text-blue-500 font-bold shrink-0">5.</span>
-                <span>
-                  打开「自动化」标签 → 新建「特定时间」自动化 → 每日 08:00 →
-                  添加操作「运行快捷指令」→ 选择「Health Tracker 同步」→{" "}
-                  <strong>关闭「运行前询问」</strong>
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* 注意事项 */}
-          <div className="bg-yellow-50 rounded-lg p-4 mb-6">
-            <h3 className="text-sm font-medium text-yellow-800 mb-2">
-              ⚠️ 注意事项
-            </h3>
-            <ul className="text-xs text-yellow-700 space-y-1 list-disc list-inside">
-              <li>
-                体脂率需要智能体脂秤（如 Withings、小米体脂秤）支持 Apple
-                Health 写入
-              </li>
-              <li>活动卡路里需要 Apple Watch 佩戴记录</li>
-              <li>
-                自动化在设备解锁时执行，如果 08:00 设备锁屏，将在解锁后补偿执行
-              </li>
-              <li>同步不消耗蜂窝数据时可使用 Wi-Fi</li>
-            </ul>
-          </div>
-
-          {/* 同步数据说明表格 */}
-          <h3 className="text-sm font-medium text-gray-700 mb-3">
-            📊 四项同步数据说明
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-gray-500">
-                  <th className="py-2 pr-4 font-medium">数据项</th>
-                  <th className="py-2 pr-4 font-medium">Apple Health 类型</th>
-                  <th className="py-2 pr-4 font-medium">所需设备</th>
-                  <th className="py-2 font-medium">单位</th>
-                </tr>
+          <h2 className="font-medium mb-3">📲 Apple Health · 仅体重同步</h2>
+          <p className="text-sm text-gray-600 mb-4">
+            复制现有快捷指令，命名「健康同步｜仅体重」。删除睡眠、体脂和活动能量的查询、计算及发送字段；只申请体重读取权限。
+          </p>
+          <ol className="text-sm text-gray-600 space-y-3 list-decimal list-inside">
+            <li>查找「体重」健康样本，按开始日期从新到旧排序，限制 1 条。没有样本时提醒并停止。</li>
+            <li>从同一条样本取数值和开始日期；转换为 kg，值使用数字，不带单位文字。</li>
+            <li>使用家庭服务器地址，并在快捷指令中固定填写 x-health-member（admin 为跳哥，family 为太太）。日期使用样本日期；按下表选择请求结构，两种格式不可混用。</li>
+            <li>本轮仅离线验收，不向线上发送数据，暂不启用自动化。后续在隔离测试环境用合成样本检查成功数量和体重页面，不能只看 HTTP 200。</li>
+          </ol>
+          <div className="overflow-x-auto my-4">
+            <table className="w-full text-sm text-left">
+              <thead className="border-b text-gray-500">
+                <tr><th className="py-2 pr-3">接口路径</th><th className="py-2 pr-3">请求字段</th><th className="py-2">成功条件</th></tr>
               </thead>
               <tbody className="text-gray-600">
                 <tr className="border-b">
-                  <td className="py-2 pr-4">体重</td>
-                  <td className="py-2 pr-4 text-xs">HKQuantityTypeIdentifierBodyMass</td>
-                  <td className="py-2 pr-4">iPhone 或智能体脂秤</td>
-                  <td className="py-2">kg</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-2 pr-4">体脂率</td>
-                  <td className="py-2 pr-4 text-xs">HKQuantityTypeIdentifierBodyFatPercentage</td>
-                  <td className="py-2 pr-4">智能体脂秤</td>
-                  <td className="py-2">%</td>
-                </tr>
-                <tr className="border-b">
-                  <td className="py-2 pr-4">活动卡路里</td>
-                  <td className="py-2 pr-4 text-xs">HKQuantityTypeIdentifierActiveEnergyBurned</td>
-                  <td className="py-2 pr-4">Apple Watch</td>
-                  <td className="py-2">kcal</td>
+                  <td className="py-2 pr-3"><code>/api/import</code></td>
+                  <td className="py-2 pr-3">mode=merge；weight 列表：start 为带时区的 ISO 时间，value 为 kg 数字</td>
+                  <td className="py-2">status=ok 且 synced.weight=1</td>
                 </tr>
                 <tr>
-                  <td className="py-2 pr-4">睡眠</td>
-                  <td className="py-2 pr-4 text-xs">HKCategoryTypeIdentifierSleepAnalysis</td>
-                  <td className="py-2 pr-4">Apple Watch</td>
-                  <td className="py-2">小时</td>
+                  <td className="py-2 pr-3"><code>/api/sync</code></td>
+                  <td className="py-2 pr-3">records 列表：type=weight、value、unit=kg、date 为上海时区 yyyy-MM-dd、source=Apple Health</td>
+                  <td className="py-2">status=ok；synced 仅一条 weight，failed 为空</td>
                 </tr>
               </tbody>
             </table>
           </div>
-
-          {/* 睡眠说明（自动同步） */}
-          <div className="bg-blue-50 rounded-lg p-5 border border-blue-100">
-            <h4 className="text-sm font-medium text-blue-800 mb-2">😴 睡眠数据 · 自动同步</h4>
-            <p className="text-sm text-blue-700 mb-3">
-              睡眠通过快捷指令自动同步（Apple Watch 记录），支持核心睡眠、深度睡眠、REM 分期。
-              历史数据也可用 <code className="bg-blue-100 px-1.5 py-0.5 rounded text-xs">scripts/import-health.mjs</code> 脚本
-              解析 Apple Health export.xml 批量导入。
-            </p>
-          </div>
+          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg p-4">
+            当前暂缓睡眠同步，体脂与活动能量也不加入本轮。旧 iCloud 指令与仓库中的 .shortcut 描述文件尚未验证为仅体重版本，请按搭建指南手动修改。手机端完成核对后再配置自动化；同日旧样本重发会覆盖现有值。
+          </p>
         </div>
 
         {/* 目标设定 */}
@@ -393,8 +298,6 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        {/* 家庭成员管理（仅管理员可见） */}
-        <FamilyManager />
       </main>
     </div>
   );

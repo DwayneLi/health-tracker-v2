@@ -25,7 +25,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import * as excel from "@/lib/excel";
-import { requireUser, unauthorized } from "@/lib/auth-server";
+import { requireSyncUser, requireUser, unauthorized } from "@/lib/auth-server";
 
 // ============================================================
 // 日期解析
@@ -192,34 +192,25 @@ function parseLatest(
 // ============================================================
 
 export async function POST(req: NextRequest) {
-  const auth = await requireUser(req);
+  const auth = await requireSyncUser(req);
   if (!auth) return unauthorized();
-  return excel.withUser(auth.user_id, () => handleImport(req));
+  return excel.withUser(auth.user_id, () => handleImport(req, auth.user_id));
 }
 
-async function handleImport(req: NextRequest) {
+async function handleImport(req: NextRequest, user: string) {
   try {
-    // 只记录体积与类型，不再打印请求体内容
-    // （请求体是个人健康数据，日志会外流到平台，不适合留档）
     const rawText = await req.text();
-    console.log(
-      `[import] user=${excel.getUser(req)} len=${rawText.length} ct=${req.headers.get(
-        "content-type"
-      )}`
-    );
 
     let body: MergeBody & {
       sheets?: Record<string, Record<string, unknown>[]>;
     };
     try {
       body = JSON.parse(rawText);
-    } catch (parseErr) {
-      console.error("Import API error: JSON.parse failed", parseErr);
+    } catch {
       return NextResponse.json(
         {
           status: "error",
           message: "请求体不是有效 JSON",
-          received: rawText.slice(0, 300),
         },
         { status: 400 }
       );
@@ -227,6 +218,7 @@ async function handleImport(req: NextRequest) {
 
     // ── replace 模式：存量数据全量导入 ──
     if (body.mode === "replace") {
+      if (!requireUser(req) || req.headers.has("x-health-member")) return unauthorized();
       const sheets = body.sheets;
       if (!sheets || typeof sheets !== "object") {
         return NextResponse.json(
@@ -276,7 +268,7 @@ async function handleImport(req: NextRequest) {
       return NextResponse.json({
         status: "ok",
         mode: "merge",
-        user: excel.getUser(req),
+        user,
         synced: result,
       });
     }

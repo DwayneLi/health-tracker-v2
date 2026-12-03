@@ -33,7 +33,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (needAuth || !current) {
     return (
       <main className="flex-1">
-        <UserGate hint="身份验证已失效，请重新输入密码" />
+        <UserGate />
       </main>
     );
   }
